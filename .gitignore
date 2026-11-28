@@ -1,0 +1,14 @@
+.env
+var/
+__pycache__/
+*.db
+iourc
+.iourc
+*.bin
+*.image
+images/
+lab/gns3/project-files/**
+!lab/gns3/project-files/**/
+!lab/gns3/project-files/**/startup-config.cfg
+*.gns3.backup
+*.gns3project
