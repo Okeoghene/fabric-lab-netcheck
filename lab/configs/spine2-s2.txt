@@ -1,0 +1,31 @@
+! ===== spine2 : S2 eBGP + BFD =====
+configure terminal
+!
+interface Ethernet0/1
+ bfd interval 300 min_rx 300 multiplier 3
+!
+interface Ethernet0/2
+ bfd interval 300 min_rx 300 multiplier 3
+!
+interface Ethernet0/3
+ bfd interval 300 min_rx 300 multiplier 3
+!
+router bgp 65000
+ bgp router-id 10.0.0.2
+ bgp log-neighbor-changes
+ neighbor 10.1.2.1 remote-as 65001
+ neighbor 10.1.2.1 description [L4] leaf1
+ neighbor 10.1.2.1 fall-over bfd
+ neighbor 10.1.2.1 advertisement-interval 0
+ neighbor 10.1.2.3 remote-as 65002
+ neighbor 10.1.2.3 description [L5] leaf2
+ neighbor 10.1.2.3 fall-over bfd
+ neighbor 10.1.2.3 advertisement-interval 0
+ neighbor 10.1.2.5 remote-as 65003
+ neighbor 10.1.2.5 description [L6] leaf3
+ neighbor 10.1.2.5 fall-over bfd
+ neighbor 10.1.2.5 advertisement-interval 0
+ network 10.0.0.2 mask 255.255.255.255
+!
+end
+write memory

@@ -1,0 +1,34 @@
+! ===== leaf2 : S2 eBGP + BFD + ECMP + outbound filter =====
+configure terminal
+!
+ip prefix-list LEAF2-OWN seq 10 permit 10.0.0.12/32
+ip prefix-list LEAF2-OWN seq 20 permit 10.2.2.0/24
+!
+route-map LEAF-OUT permit 10
+ match ip address prefix-list LEAF2-OWN
+!
+interface Ethernet0/1
+ bfd interval 300 min_rx 300 multiplier 3
+!
+interface Ethernet0/2
+ bfd interval 300 min_rx 300 multiplier 3
+!
+router bgp 65002
+ bgp router-id 10.0.0.12
+ bgp log-neighbor-changes
+ maximum-paths 2
+ neighbor 10.1.1.2 remote-as 65000
+ neighbor 10.1.1.2 description [L2] spine1
+ neighbor 10.1.1.2 fall-over bfd
+ neighbor 10.1.1.2 advertisement-interval 0
+ neighbor 10.1.1.2 route-map LEAF-OUT out
+ neighbor 10.1.2.2 remote-as 65000
+ neighbor 10.1.2.2 description [L5] spine2
+ neighbor 10.1.2.2 fall-over bfd
+ neighbor 10.1.2.2 advertisement-interval 0
+ neighbor 10.1.2.2 route-map LEAF-OUT out
+ network 10.0.0.12 mask 255.255.255.255
+ network 10.2.2.0 mask 255.255.255.0
+!
+end
+write memory
