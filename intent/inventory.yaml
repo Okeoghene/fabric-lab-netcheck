@@ -1,0 +1,45 @@
+# Source of truth: devices. netcheck reads ONLY intent/, never the live config.
+fabric: lab-fabric-01
+platform: cisco_ios            # Netmiko device_type
+credentials_env:               # never commit credentials; set these in .env
+  username: NETCHECK_USER
+  password: NETCHECK_PASS
+mgmt_vrf: MGMT
+
+devices:
+  spine1:
+    role: spine
+    asn: 65000
+    mgmt_ip: 172.16.100.1
+    loopback0: 10.0.0.1/32
+  spine2:
+    role: spine
+    asn: 65000
+    mgmt_ip: 172.16.100.2
+    loopback0: 10.0.0.2/32
+  leaf1:
+    role: leaf
+    asn: 65001
+    mgmt_ip: 172.16.100.11
+    loopback0: 10.0.0.11/32
+    host_subnet: 10.2.1.0/24
+    host_ip: 10.2.1.1          # Loopback1, the simulated "host" for reachability tests
+  leaf2:
+    role: leaf
+    asn: 65002
+    mgmt_ip: 172.16.100.12
+    loopback0: 10.0.0.12/32
+    host_subnet: 10.2.2.0/24
+    host_ip: 10.2.2.1          # Loopback1, the simulated "host" for reachability tests
+  leaf3:
+    role: leaf
+    asn: 65003
+    mgmt_ip: 172.16.100.13
+    loopback0: 10.0.0.13/32
+    host_subnet: 10.2.3.0/24
+    host_ip: 10.2.3.1          # Loopback1, the simulated "host" for reachability tests
+
+expected:
+  ecmp_paths: 2                  # every leaf reaches every remote host_subnet via both spines
+  bfd: {interval_ms: 300, multiplier: 3}
+  ping: {count: 5, min_success: 4, source_interface: Loopback1}   # tolerates the ARP-triggered first loss

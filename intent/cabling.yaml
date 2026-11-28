@@ -1,0 +1,29 @@
+# Source of truth: cutsheet. One entry per physical link.
+# Cabling rule: spine S Ethernet0/L  <->  leaf L Ethernet0/S
+# Optic data is MOCKED (labelled MOCK-*); IOU has no transceivers. Used by `repair` for the RMA state machine.
+
+links:
+  - id: L1
+    subnet: 10.1.1.0/31
+    a: {device: spine1, interface: Ethernet0/1, ip: 10.1.1.0, optic: {serial: MOCK-SR-0001, type: 100G-SR4}}
+    z: {device: leaf1, interface: Ethernet0/1, ip: 10.1.1.1, optic: {serial: MOCK-SR-0002, type: 100G-SR4}}
+  - id: L2
+    subnet: 10.1.1.2/31
+    a: {device: spine1, interface: Ethernet0/2, ip: 10.1.1.2, optic: {serial: MOCK-SR-0003, type: 100G-SR4}}
+    z: {device: leaf2, interface: Ethernet0/1, ip: 10.1.1.3, optic: {serial: MOCK-SR-0004, type: 100G-SR4}}
+  - id: L3
+    subnet: 10.1.1.4/31
+    a: {device: spine1, interface: Ethernet0/3, ip: 10.1.1.4, optic: {serial: MOCK-SR-0005, type: 100G-SR4}}
+    z: {device: leaf3, interface: Ethernet0/1, ip: 10.1.1.5, optic: {serial: MOCK-SR-0006, type: 100G-SR4}}
+  - id: L4
+    subnet: 10.1.2.0/31
+    a: {device: spine2, interface: Ethernet0/1, ip: 10.1.2.0, optic: {serial: MOCK-SR-0007, type: 100G-SR4}}
+    z: {device: leaf1, interface: Ethernet0/2, ip: 10.1.2.1, optic: {serial: MOCK-SR-0008, type: 100G-SR4}}
+  - id: L5
+    subnet: 10.1.2.2/31
+    a: {device: spine2, interface: Ethernet0/2, ip: 10.1.2.2, optic: {serial: MOCK-SR-0009, type: 100G-SR4}}
+    z: {device: leaf2, interface: Ethernet0/2, ip: 10.1.2.3, optic: {serial: MOCK-SR-0010, type: 100G-SR4}}
+  - id: L6
+    subnet: 10.1.2.4/31
+    a: {device: spine2, interface: Ethernet0/3, ip: 10.1.2.4, optic: {serial: MOCK-SR-0011, type: 100G-SR4}}
+    z: {device: leaf3, interface: Ethernet0/2, ip: 10.1.2.5, optic: {serial: MOCK-SR-0012, type: 100G-SR4}}
