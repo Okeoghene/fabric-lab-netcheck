@@ -132,3 +132,45 @@ def parse_bfd_neighbors(text: str) -> dict[str, dict]:
         if m:
             out[m["ip"]] = {"state": m["state"], "remote_heard": m["rh"], "interface": norm_intf(m["intf"])}
     return out
+
+
+# ---------- show interfaces (used by `links`) ----------
+_IF_HEAD = re.compile(r"^(?P<name>\S+) is (?P<status>up|down|administratively down), line protocol is (?P<proto>up|down)")
+_IF_IN = re.compile(r"(?P<inerr>\d+) input errors, (?P<crc>\d+) CRC")
+_IF_OUT = re.compile(r"(?P<outerr>\d+) output errors,.*?(?P<resets>\d+) interface resets")
+
+
+def parse_interfaces(text: str) -> dict[str, dict]:
+    """-> {'Ethernet0/1': {'status': 'up', 'protocol': 'up', 'input_errors': 0, 'crc': 0, 'output_errors': 0, 'resets': 0}}"""
+    out: dict[str, dict] = {}
+    cur = None
+    for line in _lines(text):
+        m = _IF_HEAD.match(line)
+        if m:
+            cur = norm_intf(m["name"])
+            out[cur] = {"status": m["status"], "protocol": m["proto"],
+                        "input_errors": 0, "crc": 0, "output_errors": 0, "resets": 0}
+            continue
+        if cur is None:
+            continue
+        if (i := _IF_IN.search(line)):
+            out[cur]["input_errors"], out[cur]["crc"] = int(i["inerr"]), int(i["crc"])
+        if (o := _IF_OUT.search(line)):
+            out[cur]["output_errors"], out[cur]["resets"] = int(o["outerr"]), int(o["resets"])
+    return out
+
+
+def uptime_seconds(updown: str) -> int | None:
+    """BGP Up/Down column -> seconds. '00:45:54', '1d02h', '2w3d', '5d', 'never' -> None."""
+    s = updown.strip().lower()
+    if s in ("never", ""):
+        return None
+    if re.fullmatch(r"\d+:\d+:\d+", s):
+        h, m, sec = (int(x) for x in s.split(":"))
+        return h * 3600 + m * 60 + sec
+    units = {"y": 31536000, "w": 604800, "d": 86400, "h": 3600, "m": 60}
+    total, found = 0, False
+    for num, unit in re.findall(r"(\d+)([ywdhm])", s):
+        total += int(num) * units[unit]
+        found = True
+    return total if found else None
