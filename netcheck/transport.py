@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -36,8 +37,21 @@ class Result:
     elapsed: float = 0.0
 
 
+class ConfigError(Exception):
+    """The device rejected a config line (e.g. '% Invalid input')."""
+
+
 class Transport(Protocol):
     def run(self, device: Device, commands: list[str]) -> dict[str, str]: ...
+
+
+class ConfigTransport(Transport, Protocol):
+    """Read AND write. Only `repair` gets one of these; `run`/`validate`/`links` stay read-only."""
+
+    def configure(self, device: Device, lines: list[str]) -> str: ...
+
+
+_REJECTED = re.compile(r"^% (Invalid|Incomplete|Ambiguous)", re.M)
 
 
 def load_dotenv(path: str | Path = ".env") -> None:
@@ -87,6 +101,21 @@ class NetmikoTransport:
             for cmd in commands:
                 outputs[cmd] = conn.send_command(cmd, read_timeout=self.timeout)
         return outputs
+
+    def configure(self, device: Device, lines: list[str]) -> str:
+        """Push config lines (running-config only; nothing is saved to startup).
+        Raises ConfigError if IOS rejects any line, so a half-applied change is never silent."""
+        from netmiko import ConnectHandler
+
+        params = dict(device_type=self.platform, host=device.mgmt_ip, username=self.username,
+                      password=self.password, secret=self.password, conn_timeout=self.timeout,
+                      auth_timeout=self.timeout, banner_timeout=self.timeout, fast_cli=False)
+        with ConnectHandler(**params) as conn:
+            conn.enable()
+            output = conn.send_config_set(lines, read_timeout=self.timeout)
+        if _REJECTED.search(output):
+            raise ConfigError(f"{device.name} rejected config:\n{output}")
+        return output
 
 
 def run_parallel(

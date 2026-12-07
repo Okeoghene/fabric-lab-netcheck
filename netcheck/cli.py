@@ -34,7 +34,14 @@ def _build_parser() -> argparse.ArgumentParser:
     r.add_argument("--save", metavar="DIR", help="save each device's output (e.g. tests/fixtures)")
 
     rp = sub.add_parser("repair", help="detect -> drain -> ticket -> RMA -> undrain -> verify (S7)")
-    rp.add_argument("--link", help="link id from cabling.yaml, e.g. L5")
+    rp.add_argument("--link", required=True, help="link id from cabling.yaml, e.g. L5")
+    rp.add_argument("--execute", action="store_true", help="actually change config (default: dry run)")
+    rp.add_argument("--complete", action="store_true", help="after the part is swapped: undrain + verify + close")
+    rp.add_argument("--new-serial", help="serial of the replacement optic (with --complete)")
+    rp.add_argument("--force", action="store_true", help="drain even if the link looks healthy (planned work)")
+    rp.add_argument("--interval", type=float, default=10.0, help="seconds between counter samples")
+    rp.add_argument("--timeout", type=float, default=180.0, help="seconds to wait for convergence")
+    rp.add_argument("--state-dir", default="var", help="where tickets + the optic database live")
     return p
 
 
@@ -114,7 +121,28 @@ def main(argv: list[str] | None = None) -> int:
                                                   interval, args.workers)
         return report_links(assess(intent, first, second, args.flap_window, interval), failed)
 
-    print(f"'{args.command}' is not built yet (coming in S5/S6/S7).")
+    if args.command == "repair":
+        from pathlib import Path
+        from .repair.optics import RepairStore, load_dom
+        from .repair.tickets import JsonTicketer
+        from .repair.workflow import Ctx, complete, start
+        from .transport import CredentialError, NetmikoTransport, credentials, load_dotenv
+
+        load_dotenv()
+        try:
+            user, password = credentials(intent)
+        except CredentialError as exc:
+            print(exc, file=sys.stderr)
+            return 2
+        state = Path(args.state_dir)
+        ctx = Ctx(intent=intent, transport=NetmikoTransport(intent.platform, user, password),
+                  store=RepairStore(state / "netcheck.db"), tickets=JsonTicketer(state / "tickets"),
+                  interval=args.interval, timeout=args.timeout, workers=args.workers, dom=load_dom(args.intent))
+        if args.complete:
+            return complete(ctx, args.link, execute=args.execute, new_serial=args.new_serial)
+        return start(ctx, args.link, execute=args.execute, force=args.force)
+
+    print(f"unknown command {args.command}")
     return EXIT_NOT_BUILT
 
 
