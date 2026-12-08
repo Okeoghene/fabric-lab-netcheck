@@ -209,8 +209,14 @@ def start(ctx: Ctx, link_id: str, execute: bool = False, force: bool = False) ->
 
     # 3. ticket (deduped)
     fp = fingerprint(intent.fabric, link)
-    summary = f"{me.status}: " + "; ".join(dict.fromkeys(me.reasons))
-    ticket, new = ctx.tickets.open_or_update(fp, f"{link.id} {leaf.name}<->{link.peer_of(leaf.name).device} {kind} fault", summary)
+    planned = me.status == HEALTHY
+    pair = f"{link.id} {leaf.name}<->{link.peer_of(leaf.name).device}"
+    if planned:
+        title, summary = f"{pair} planned maintenance", "planned maintenance (--force): link healthy at start"
+    else:
+        title = f"{pair} {kind} fault"
+        summary = f"{me.status}: " + "; ".join(dict.fromkeys(me.reasons))
+    ticket, new = ctx.tickets.open_or_update(fp, title, summary)
     out(f"\n[4] ticket {ticket.id} ({'opened' if new else 'existing, updated'})")
     for end in link.ends():
         ctx.store.ensure(link, end)

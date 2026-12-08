@@ -12,7 +12,7 @@ FX = "tests/fixtures"
 
 @pytest.fixture
 def intent():
-    return load_intent("intent")
+    return load_intent("tests/intent")
 
 
 @pytest.fixture

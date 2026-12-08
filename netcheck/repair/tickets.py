@@ -11,7 +11,7 @@ gets a new ticket rather than reopening history.
 from __future__ import annotations
 
 import json
-import time
+from datetime import datetime, timezone
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Protocol
@@ -30,6 +30,11 @@ class Ticketer(Protocol):
     def open_or_update(self, fingerprint: str, title: str, text: str) -> tuple[Ticket, bool]: ...
     def comment(self, ticket_id: str, text: str) -> None: ...
     def close(self, ticket_id: str, text: str) -> None: ...
+
+
+def now() -> str:
+    """Readable UTC timestamp for ticket events, e.g. 2026-12-07T13:22:31Z."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def fingerprint(fabric: str, link) -> str:
@@ -53,21 +58,21 @@ class JsonTicketer:
     def open_or_update(self, fingerprint: str, title: str, text: str) -> tuple[Ticket, bool]:
         existing = next((t for t in self._all() if t.fingerprint == fingerprint and t.status == "open"), None)
         if existing:
-            existing.events.append({"at": time.time(), "text": f"seen again: {text}"})
+            existing.events.append({"at": now(), "text": f"seen again: {text}"})
             self._save(existing)
             return existing, False
         t = Ticket(id=f"NC-{len(self._all()) + 1:04d}", fingerprint=fingerprint, title=title,
-                   events=[{"at": time.time(), "text": text}])
+                   events=[{"at": now(), "text": text}])
         self._save(t)
         return t, True
 
     def comment(self, ticket_id: str, text: str) -> None:
         t = self.get(ticket_id)
-        t.events.append({"at": time.time(), "text": text})
+        t.events.append({"at": now(), "text": text})
         self._save(t)
 
     def close(self, ticket_id: str, text: str) -> None:
         t = self.get(ticket_id)
-        t.events.append({"at": time.time(), "text": text})
+        t.events.append({"at": now(), "text": text})
         t.status = "closed"
         self._save(t)

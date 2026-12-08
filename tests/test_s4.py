@@ -12,7 +12,7 @@ from netcheck.transport import run_parallel
 
 @pytest.fixture
 def intent():
-    return load_intent("intent")
+    return load_intent("tests/intent")
 
 
 class FakeTransport:
@@ -44,8 +44,8 @@ def test_cabling_rule_holds(intent):
 
 
 def test_bad_intent_is_rejected(tmp_path):
-    inv = yaml.safe_load(open("intent/inventory.yaml"))
-    cab = yaml.safe_load(open("intent/cabling.yaml"))
+    inv = yaml.safe_load(open("tests/intent/inventory.yaml"))
+    cab = yaml.safe_load(open("tests/intent/cabling.yaml"))
     bad = copy.deepcopy(cab)
     bad["links"][0]["z"]["ip"] = "10.9.9.9"            # outside its /31
     bad["links"][1]["a"]["interface"] = "Ethernet0/1"  # port already used by L1
