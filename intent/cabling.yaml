@@ -1,8 +1,19 @@
 # Source of truth: cutsheet. One entry per physical link.
 # Cabling rule: spine S Ethernet0/L  <->  leaf L Ethernet0/S
+#   (spine1 Ethernet0/2 goes to leaf2; leaf2 Ethernet0/1 goes back to spine1)
 # Optic data is MOCKED (labelled MOCK-*); IOU has no transceivers. Used by `repair` for the RMA state machine.
+#
+# Each link:
+#   id      stable name used on the command line, e.g. `netcheck repair --link L5`
+#   subnet  a /31: exactly two addresses, one for each end (point-to-point)
+#   a / z   the two ends. Here "a" is always the spine and "z" always the leaf.
+#           device + interface must match inventory.yaml; ip must be inside subnet.
+#           netcheck checks all of this when it loads (inventory.py, check_intent).
+#
+# Addressing: 10.1.<spine number>.x, so 10.1.1.* links are spine1 and 10.1.2.* are spine2.
 
 links:
+  # --- spine1: one link to each leaf ---
   - id: L1
     subnet: 10.1.1.0/31
     a: {device: spine1, interface: Ethernet0/1, ip: 10.1.1.0, optic: {serial: MOCK-SR-0001, type: 100G-SR4}}
@@ -15,6 +26,7 @@ links:
     subnet: 10.1.1.4/31
     a: {device: spine1, interface: Ethernet0/3, ip: 10.1.1.4, optic: {serial: MOCK-SR-0005, type: 100G-SR4}}
     z: {device: leaf3, interface: Ethernet0/1, ip: 10.1.1.5, optic: {serial: MOCK-SR-0006, type: 100G-SR4}}
+  # --- spine2: one link to each leaf ---
   - id: L4
     subnet: 10.1.2.0/31
     a: {device: spine2, interface: Ethernet0/1, ip: 10.1.2.0, optic: {serial: MOCK-SR-0007, type: 100G-SR4}}

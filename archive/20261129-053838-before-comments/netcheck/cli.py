@@ -1,0 +1,74 @@
+"""netcheck command line. Exactly four commands: validate, links, run, repair."""
+from __future__ import annotations
+
+import argparse
+import sys
+
+from . import __version__
+from .inventory import IntentError, load_intent
+
+EXIT_NOT_BUILT = 3
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="netcheck", description="Leaf-spine fabric checks and safe repair.")
+    p.add_argument("--version", action="version", version=f"netcheck {__version__}")
+    p.add_argument("--intent", default="intent", help="directory with inventory.yaml + cabling.yaml")
+    p.add_argument("--workers", type=int, default=5, help="max parallel SSH sessions (default 5)")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("validate", help="compare the live fabric against intent (S5)")
+    sub.add_parser("links", help="per-link health: healthy / degraded / down (S6)")
+
+    r = sub.add_parser("run", help="run a read-only command across the fleet")
+    r.add_argument("cmd", help='e.g. "show ip bgp summary"')
+    r.add_argument("--devices", nargs="+", help="target these devices only")
+    r.add_argument("--role", choices=["spine", "leaf"], help="target one role only")
+    r.add_argument("--dry-run", action="store_true", help="show targets, touch nothing")
+    r.add_argument("--max-devices", type=int, help="refuse if more devices than this are targeted")
+    r.add_argument("--save", metavar="DIR", help="save each device's output (e.g. tests/fixtures)")
+
+    rp = sub.add_parser("repair", help="detect -> drain -> ticket -> RMA -> undrain -> verify (S7)")
+    rp.add_argument("--link", help="link id from cabling.yaml, e.g. L5")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _build_parser().parse_args(argv)
+    try:
+        intent = load_intent(args.intent)
+    except IntentError as exc:
+        print(f"intent error: {exc}", file=sys.stderr)
+        return 2
+
+    if args.command == "run":
+        from .run import EXIT_REFUSED, execute, plan
+        from .transport import CredentialError, NetmikoTransport, credentials, load_dotenv
+
+        try:
+            devices = intent.select(args.devices, args.role)
+        except IntentError as exc:
+            print(exc, file=sys.stderr)
+            return 2
+        refusal = plan(devices, args.cmd, args.max_devices)   # safety first, before any credentials
+        if refusal:
+            print(refusal)
+            return EXIT_REFUSED
+        transport = None
+        if not args.dry_run:
+            load_dotenv()
+            try:
+                user, password = credentials(intent)
+            except CredentialError as exc:
+                print(exc, file=sys.stderr)
+                return 2
+            transport = NetmikoTransport(intent.platform, user, password)
+        return execute(devices, args.cmd, transport, dry_run=args.dry_run,
+                       max_devices=args.max_devices, workers=args.workers, save_dir=args.save)
+
+    print(f"'{args.command}' is not built yet (coming in S5/S6/S7).")
+    return EXIT_NOT_BUILT
+
+
+if __name__ == "__main__":
+    sys.exit(main())

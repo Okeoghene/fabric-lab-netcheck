@@ -1,12 +1,23 @@
 # Source of truth: devices. netcheck reads ONLY intent/, never the live config.
-fabric: lab-fabric-01
+# Loaded and checked by netcheck/inventory.py; a mistake here stops every command.
+fabric: lab-fabric-01          # display name only
 platform: cisco_ios            # Netmiko device_type
 credentials_env:               # never commit credentials; set these in .env
-  username: NETCHECK_USER
+  username: NETCHECK_USER      # the NAME of the env var, not the username itself
   password: NETCHECK_PASS
-mgmt_vrf: MGMT
+mgmt_vrf: MGMT                 # management VRF on the devices (not read by netcheck yet)
 
+# One entry per router. The key (spine1, leaf1, ...) is the name used everywhere else,
+# including cabling.yaml and `netcheck run --devices`.
+#   role       spine | leaf (anything else is rejected)
+#   asn        BGP AS number. Both spines share 65000; each leaf has its own (65001-65003),
+#              the usual eBGP leaf-spine layout.
+#   mgmt_ip    where netcheck connects over SSH; must be unique
+#   loopback0  router ID / BGP loopback
+#   host_subnet, host_ip   leaves only (required for them): the subnet behind the leaf
+#              and the address pinged in reachability tests
 devices:
+  # --- spines ---
   spine1:
     role: spine
     asn: 65000
@@ -17,6 +28,7 @@ devices:
     asn: 65000
     mgmt_ip: 172.16.100.2
     loopback0: 10.0.0.2/32
+  # --- leaves ---
   leaf1:
     role: leaf
     asn: 65001
@@ -39,7 +51,8 @@ devices:
     host_subnet: 10.2.3.0/24
     host_ip: 10.2.3.1          # Loopback1, the simulated "host" for reachability tests
 
+# What a healthy fabric looks like. Used by validate / links (S5, S6).
 expected:
   ecmp_paths: 2                  # every leaf reaches every remote host_subnet via both spines
-  bfd: {interval_ms: 300, multiplier: 3}
+  bfd: {interval_ms: 300, multiplier: 3}   # 3 missed 300 ms hellos = link declared down in ~0.9 s
   ping: {count: 5, min_success: 4, source_interface: Loopback1}   # tolerates the ARP-triggered first loss
