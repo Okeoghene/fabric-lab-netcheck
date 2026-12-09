@@ -24,6 +24,8 @@ def _build_parser() -> argparse.ArgumentParser:
     lk.add_argument("--interval", type=float, default=10.0, help="seconds between counter samples (0 = single snapshot)")
     lk.add_argument("--flap-window", type=int, default=600, help="BGP up less than this many seconds counts as a recent flap")
     lk.add_argument("--from-fixtures", metavar="DIR", help="assess saved outputs instead of connecting (offline, no deltas)")
+    lk.add_argument("--report", metavar="FILE", help="also write a Markdown report (faults, actions, open repairs)")
+    lk.add_argument("--state-dir", default="var", help="where repair tickets + optic DB live (read-only here)")
 
     r = sub.add_parser("run", help="run a read-only command across the fleet")
     r.add_argument("cmd", help='e.g. "show ip bgp summary"')
@@ -119,7 +121,13 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"sampling counters twice, {interval:.0f}s apart...")
             first, second, failed = collect_links(intent, NetmikoTransport(intent.platform, user, password),
                                                   interval, args.workers)
-        return report_links(assess(intent, first, second, args.flap_window, interval), failed)
+        results = assess(intent, first, second, args.flap_window, interval)
+        rc = report_links(results, failed)
+        if args.report:
+            from .report import render, write
+            write(args.report, render(intent, results, failed, args.state_dir))
+            print(f"report written: {args.report}")
+        return rc
 
     if args.command == "repair":
         from pathlib import Path

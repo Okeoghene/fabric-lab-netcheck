@@ -208,10 +208,13 @@ def check_reach(intent: Intent, outputs: dict) -> list[Check]:
 
 def evaluate(intent: Intent, outputs: dict) -> list[Check]:
     checks = check_lldp(intent, outputs) + check_bgp(intent, outputs) + check_ecmp(intent, outputs) + check_reach(intent, outputs)
-    # link failures on the physical layer explain later ones: annotate the chain
-    bad_links = {c.link for c in checks if c.area == "lldp" and c.status == FAIL and c.link}
+    # link failures on the physical layer explain later ones: annotate the chain.
+    # A device we could not collect from says nothing about its links (its data plane may be
+    # fine: OOB loss), so "not collected" never counts as LLDP evidence and is never annotated.
+    nc = "not collected"
+    bad_links = {c.link for c in checks if c.area == "lldp" and c.status == FAIL and c.link and nc not in c.detail}
     for c in checks:
-        if c.area == "bgp" and c.status == FAIL and c.link in bad_links:
+        if c.area == "bgp" and c.status == FAIL and c.link in bad_links and nc not in c.detail:
             c.detail += f"  (likely cause: LLDP failure on {c.link}; suspect the physical link)"
     return checks
 

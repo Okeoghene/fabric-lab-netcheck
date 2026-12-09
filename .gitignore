@@ -8,5 +8,5 @@ iourc
 *.image
 images/
 *.gns3.backup
-
+report*.md
 var/
