@@ -12,12 +12,12 @@ from __future__ import annotations
 
 import json
 import sqlite3
-import time
 from pathlib import Path
 
 import yaml
 
 from ..inventory import Link, LinkEnd
+from .tickets import now
 
 INSTALLED, IN_SERVICE, DEGRADED, DRAINED = "installed", "in_service", "degraded", "drained"
 RMA_REQUESTED, REPLACED = "rma_requested", "replaced"
@@ -62,14 +62,14 @@ class RepairStore:
         if row:
             return row[0]
         self.db.execute("INSERT INTO optics VALUES (?,?,?,?,?,?,?)",
-                        (end.optic_serial, link.id, end.device, end.interface, end.optic_type, IN_SERVICE, time.time()))
+                        (end.optic_serial, link.id, end.device, end.interface, end.optic_type, IN_SERVICE, now()))
         self.db.commit()
         return IN_SERVICE
 
     def add_new(self, serial: str, link: str, device: str, interface: str, optic_type: str) -> None:
         self.db.execute("INSERT OR REPLACE INTO optics VALUES (?,?,?,?,?,?,?)",
-                        (serial, link, device, interface, optic_type, INSTALLED, time.time()))
-        self.db.execute("INSERT INTO history VALUES (?,?,?,?,?)", (serial, None, INSTALLED, time.time(), "fitted"))
+                        (serial, link, device, interface, optic_type, INSTALLED, now()))
+        self.db.execute("INSERT INTO history VALUES (?,?,?,?,?)", (serial, None, INSTALLED, now(), "fitted"))
         self.db.commit()
 
     def state(self, serial: str) -> str | None:
@@ -85,8 +85,8 @@ class RepairStore:
         if to not in TRANSITIONS[cur]:
             raise IllegalTransition(f"{serial}: {cur} -> {to} is not allowed "
                                     f"(allowed: {', '.join(sorted(TRANSITIONS[cur])) or 'none'})")
-        self.db.execute("UPDATE optics SET state=?, updated=? WHERE serial=?", (to, time.time(), serial))
-        self.db.execute("INSERT INTO history VALUES (?,?,?,?,?)", (serial, cur, to, time.time(), note))
+        self.db.execute("UPDATE optics SET state=?, updated=? WHERE serial=?", (to, now(), serial))
+        self.db.execute("INSERT INTO history VALUES (?,?,?,?,?)", (serial, cur, to, now(), note))
         self.db.commit()
 
     def history(self, serial: str) -> list[tuple[str, str]]:
@@ -104,7 +104,7 @@ class RepairStore:
 
     def save_repair(self, link, ticket, leaf, peer_ip, suspect, kind, snapshot, state) -> None:
         self.db.execute("INSERT OR REPLACE INTO repairs VALUES (?,?,?,?,?,?,?,?,?)",
-                        (link, ticket, leaf, peer_ip, suspect, kind, json.dumps(snapshot), state, time.time()))
+                        (link, ticket, leaf, peer_ip, suspect, kind, json.dumps(snapshot), state, now()))
         self.db.commit()
 
     def set_repair_state(self, link_id: str, state: str) -> None:
